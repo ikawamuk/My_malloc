@@ -27,6 +27,22 @@ void	show_bin(void) {
 	}
 }
 
+#include <unistd.h>
+static size_t align_page(size_t size)
+{
+	size_t page_size = (size_t)sysconf(_SC_PAGESIZE);
+	return ((size + page_size - 1) / page_size * page_size);
+}
+
+size_t get_ft_malloc_heap_size(void)
+{
+	size_t total = 0;
+	for (t_chunk *cur = bin.list_head; cur; cur = cur->next) {
+		total += align_page(cur->chunk_size);
+	}
+	return (total);
+}
+
 void	*ft_malloc(size_t size) {
 	if (!bin.list_head) {
 		bin.list_head = mmap(NULL, size + HEADER_SIZE, PROT_READ | PROT_WRITE,
