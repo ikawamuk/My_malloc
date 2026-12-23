@@ -1,10 +1,12 @@
 #include <stddef.h>
 #include <stdbool.h>
 #include <sys/mman.h>
+#include <stdalign.h>
 #include "libft/libft.h"
 
 typedef struct s_chunk {
 	size_t			chunk_size;
+	bool			is_used;
 	struct s_chunk	*next;
 	unsigned char	payload[];
 }	t_chunk;
@@ -12,21 +14,28 @@ typedef struct s_chunk {
 # define HEADER_SIZE offsetof(t_chunk, payload)
 
 typedef struct s_bin {
-	t_chunk	*list_head;
+	t_chunk	dummy_head;
 }	t_bin;
 
 static t_bin	bin = {0};
 
 void	show_bin(void) {
-	if (!bin.list_head) {
+	if (!bin.dummy_head.next) {
 		ft_printf("No node on bin\n");
 		return ;
 	}
-	for (t_chunk *cur = bin.list_head; cur; cur = cur->next) {
-		ft_printf("[ADDRESS]%p : %u bytes\n", cur, cur->chunk_size);
+	for (t_chunk *cur = bin.dummy_head.next; cur; cur = cur->next) {
+		ft_printf("[ADDRESS]%p : %u bytes : ", cur, cur->chunk_size);
+		if (cur->is_used)
+			ft_printf("allocated\n");
+		else
+			ft_printf("freed\n");
 	}
 }
 
+/*
+	ページサイズに切り上げ
+*/
 #include <unistd.h>
 static size_t align_page(size_t size)
 {
@@ -37,57 +46,50 @@ static size_t align_page(size_t size)
 size_t get_ft_malloc_heap_size(void)
 {
 	size_t total = 0;
-	for (t_chunk *cur = bin.list_head; cur; cur = cur->next) {
+	for (t_chunk *cur = bin.dummy_head.next; cur; cur = cur->next) {
 		total += align_page(cur->chunk_size);
 	}
 	return (total);
 }
 
-void	*ft_malloc(size_t size) {
-	if (!bin.list_head) {
-		bin.list_head = mmap(NULL, size + HEADER_SIZE, PROT_READ | PROT_WRITE,
-			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-		if (bin.list_head == MAP_FAILED) {
-			g_ft_errno = FT_ENOMEM;
-			return (NULL);
-		}
-		// ft_printf("MAPPED: %p : %u bytes\n", bin.list_head, size + HEADER_SIZE);
-		bin.list_head->chunk_size = size + HEADER_SIZE;
-		bin.list_head->next = NULL;
-		return (bin.list_head->payload);
+static void	set_default_header(t_chunk *chunk, size_t size) {
+	chunk->chunk_size = size;
+	chunk->is_used = true;
+	chunk->next = NULL;
+}
+
+static int	map_new_page(t_chunk **new_chunk, size_t size) {
+	*new_chunk = mmap(NULL, size, PROT_READ | PROT_WRITE,
+		MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	if (*new_chunk == MAP_FAILED) {
+		g_ft_errno = FT_ENOMEM;
+		return (-1);
 	}
-	t_chunk	*cur = bin.list_head;
+	set_default_header(*new_chunk, size);
+	return (0);
+}
+
+#define ALIGNMENT_SIZE  alignof(max_align_t)
+
+static void	adjust_size(size_t *size) {
+	*size += HEADER_SIZE;
+	*size = ((*size + ALIGNMENT_SIZE - 1) / ALIGNMENT_SIZE) * ALIGNMENT_SIZE;
+}
+
+void	*ft_malloc(size_t size) {
+	t_chunk	*cur = &bin.dummy_head;
 	while (cur->next) {
 		cur = cur->next;
 	}
-	cur->next = mmap(NULL, size + HEADER_SIZE, PROT_READ | PROT_WRITE,
-		MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-	if (cur->next == MAP_FAILED) {
-		g_ft_errno = FT_ENOMEM;
+	adjust_size(&size);
+	if (map_new_page(&cur->next, size) < 0)
 		return (NULL);
-	}
-	// ft_printf("MAPPED: %p : %u bytes\n", cur->next, size + HEADER_SIZE);
-	cur->next->chunk_size = size + HEADER_SIZE;
-	cur->next->next = NULL;
 	return (cur->next->payload);
 }
 
 void	ft_free(void *ptr) {
 	if (!ptr) return ;
-	t_chunk	*prev = bin.list_head;
-	if ((char *)prev == (char *)ptr - HEADER_SIZE) {
-		bin.list_head = prev->next;
-		// ft_printf("UNMAPPED: %p : %u bytes\n", prev, prev->chunk_size);
-		munmap(prev, prev->chunk_size);
-		return ;
-	}
-	t_chunk	*cur = prev->next;
-	while ((char *)ptr - HEADER_SIZE != (char *)cur) {
-		prev = cur;
-		cur = cur->next;
-	}
-	prev->next = cur->next;
-	// ft_printf("UNMAPPED: %p : %u bytes\n", cur, cur->chunk_size);
-	munmap(cur, cur->chunk_size);
+	t_chunk *chunk = (t_chunk *)((char *)ptr - HEADER_SIZE);
+	chunk->is_used = false;
 	return ;
 }
