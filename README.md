@@ -5,6 +5,14 @@ of the 42 curriculum by ikawamuk*
 
 ## Description
 ## Instructions
+- just run sample program
+```
+make run
+```
+- benchmark
+```
+make bench
+```
 ## Resources
 ### References
 ### AI Usage

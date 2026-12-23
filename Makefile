@@ -1,36 +1,77 @@
-NAME	:=	libft_malloc_$(HOSTTYPE).so
-CC		:=	clang
-CFLAGS	:=	-Wall -Wextra -Werror
-
-
-
-SRCS	:=	main.c \
-			$(addprefix $(SRCDIR),\
-				malloc.c \
-			)
-
-OBJS	:=	OBJS = $(addprefix $(OBJ_DIR)/,$(SRCS:.c=.o))
-
-SRCDIR	:=	src
-OBJDIR	:=	obj
-
-
-
 ifeq ($(HOSTTYPE),)
-HOSTTYPE := $(shell uname -m)_$(shell uname -s)
+HOSTTYPE	:=	$(shell uname -m)_$(shell uname -s)
 endif
+
+NAME		:=	libft_malloc_$(HOSTTYPE).so
+CC			:=	clang
+CFLAGS		:=	-Wall -Wextra -Werror -fPIC
+BENCHFLAGS	:=	-O2 -fno-lto -fno-builtin
+
+SRCDIR		:=	src
+OBJDIR		:=	obj
+TESTDIR		:=	test
+BINDIR		:=	bin
+LIBFTDIR	:=	libft/libft
+LIBFT		:=	$(LIBFTDIR)/libft.a
+
+CPPFLAGS	:=	-Iinclude -I$(LIBFTDIR)/include
+LDFLAGS		:=	-shared -L$(LIBFTDIR)
+LDLIBS		:=	-lft
+
+SRCS	:=	$(addprefix $(SRCDIR)/,\
+			malloc.c \
+		)
+
+OBJS	:=	$(patsubst $(SRCDIR)/%.c,$(OBJDIR)/%.o,$(SRCS))
+
+
+TEST_LDFLAGS	:=	-L. -lft_malloc_$(HOSTTYPE) \
+				-Wl,-rpath,'$$ORIGIN/..' \
+				-L$(LIBFTDIR) -lft
 
 all: $(NAME)
 
-$(NAME): $(OBJS)
+run: $(BINDIR)/main
+	./$(BINDIR)/main
 
-$(OBJS): $(SRCS)
-	$(CC) $(CFLAGS) $< -o $@
+throughput: $(BINDIR)/malloc_throughput
+	@echo "throughput:"
+	@./$(BINDIR)/malloc_throughput
+
+utilization: $(BINDIR)/malloc_utilization
+	@echo "utilization:"
+	@./$(BINDIR)/malloc_utilization
+
+bench: throughput utilization
 
 clean:
+	rm -rf $(OBJDIR)
 
-fclean:
+fclean: clean
+	rm -f $(NAME)
 
-re:
+re: fclean
+	$(MAKE) all
 
-.PHONY: all claen fclean re
+$(NAME): $(OBJS) $(LIBFT)
+	$(CC) $(LDFLAGS) $(OBJS) $(LDLIBS) -o $@
+
+$(OBJDIR)/%.o: $(SRCDIR)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+
+$(LIBFT):
+	$(MAKE) -C $(LIBFTDIR)
+
+# Main
+$(BINDIR)/main: main.c $(NAME)
+	@mkdir -p $(BINDIR)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(TEST_LDFLAGS) -o $@
+
+# Benchmarks
+$(BINDIR)/malloc_%: $(TESTDIR)/malloc_%.c $(NAME)
+	@mkdir -p $(BINDIR)
+	@$(CC) $(CPPFLAGS) $(CFLAGS) $(BENCHFLAGS) \
+		$< $(TEST_LDFLAGS) -o $@
+
+.PHONY: all run throughput utilization bench clean fclean re
