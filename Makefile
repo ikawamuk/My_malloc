@@ -35,11 +35,11 @@ run: $(BINDIR)/main
 	./$(BINDIR)/main
 
 throughput: $(BINDIR)/malloc_throughput
-	@echo "throughput:"
+	@echo "[throughput]"
 	@./$(BINDIR)/malloc_throughput
 
 utilization: $(BINDIR)/malloc_utilization
-	@echo "utilization:"
+	@echo "[utilization]"
 	@./$(BINDIR)/malloc_utilization
 
 bench: throughput utilization
