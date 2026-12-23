@@ -20,8 +20,8 @@ int	alloc_memory(struct s_allocated_memory *mem, size_t size, void *(*mal)(size_
 }
 
 #define DURATION_NS 10000000000ULL
-#define BATCH_SIZE 100000
-#define MAX_SIZE 1024
+#define BATCH_SIZE 10000
+#define MAX_SIZE 4096
 #define SLOT_COUNT 1000
 
 int test_utilization(void *(*ml)(size_t), void (*fr)(void *), size_t (*heap_size)(void)) {
@@ -75,9 +75,9 @@ size_t get_malloc_heap_size(void)
 size_t get_ft_malloc_heap_size(void);
 
 int	main(void) {
-	printf("malloc and free");
+	printf("malloc and free\n");
 	test_utilization(malloc, free, get_malloc_heap_size);
-	printf("ft_malloc and ft_free");
+	printf("ft_malloc and ft_free\n");
 	test_utilization(ft_malloc, ft_free, get_ft_malloc_heap_size);
 	return (0);
 }

@@ -1,23 +1,30 @@
 #include <stddef.h>
 #include <stdbool.h>
 #include <sys/mman.h>
+#include <unistd.h>
 #include <stdalign.h>
+#include <assert.h>
 #include "libft/libft.h"
 
 typedef struct s_chunk {
-	size_t			chunk_size;
-	bool			is_used;
-	struct s_chunk	*next;
-	unsigned char	payload[];
+	size_t								chunk_size;
+	bool								is_used;
+	struct s_chunk						*next;
+	alignas(max_align_t) unsigned char	payload[];
 }	t_chunk;
 
 # define HEADER_SIZE offsetof(t_chunk, payload)
+#define ALIGNMENT_SIZE alignof(max_align_t)
 
 typedef struct s_bin {
 	t_chunk	dummy_head;
 }	t_bin;
 
 static t_bin	bin = {0};
+
+/*
+	debugging
+*/
 
 void	show_bin(void) {
 	if (!bin.dummy_head.next) {
@@ -33,24 +40,21 @@ void	show_bin(void) {
 	}
 }
 
-/*
-	ページサイズに切り上げ
-*/
-#include <unistd.h>
-static size_t align_page(size_t size)
-{
+static size_t	g_heap_size = 0;
+
+static size_t	align_page(size_t size) {
 	size_t page_size = (size_t)sysconf(_SC_PAGESIZE);
 	return ((size + page_size - 1) / page_size * page_size);
 }
 
 size_t get_ft_malloc_heap_size(void)
 {
-	size_t total = 0;
-	for (t_chunk *cur = bin.dummy_head.next; cur; cur = cur->next) {
-		total += align_page(cur->chunk_size);
-	}
-	return (total);
+	return (g_heap_size);
 }
+
+/*
+	impl
+*/
 
 static void	set_default_header(t_chunk *chunk, size_t size) {
 	chunk->chunk_size = size;
@@ -65,17 +69,16 @@ static int	map_new_page(t_chunk **new_chunk, size_t size) {
 		g_ft_errno = FT_ENOMEM;
 		return (-1);
 	}
+	g_heap_size += align_page(size);
 	set_default_header(*new_chunk, size);
 	return (0);
 }
 
-#define ALIGNMENT_SIZE  alignof(max_align_t)
 
 static void	adjust_size(size_t *size) {
 	*size += HEADER_SIZE;
 	*size = ((*size + ALIGNMENT_SIZE - 1) / ALIGNMENT_SIZE) * ALIGNMENT_SIZE;
 }
-
 void	*ft_malloc(size_t size) {
 	t_chunk	*cur = &bin.dummy_head;
 	while (cur->next) {
