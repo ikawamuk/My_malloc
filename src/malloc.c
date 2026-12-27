@@ -24,23 +24,33 @@ void	*ft_malloc(size_t size) {
 		if ((*cur)->is_used == false && (*cur)->chunk_size >= size) {
 			split_chunk(*cur, size);
 			(*cur)->is_used = true;
-			g_stats.search_steps += steps;
-			return ((*cur)->payload);
+			break ;
 		}
 		cur = &(*cur)->next;
 	}
 	g_stats.search_steps += steps;
 	if (steps > g_stats.max_search_steps)
 		g_stats.max_search_steps = steps;
-	if (new_chunk(cur, size) < 0)
+	if (!*cur && new_chunk(cur, size) < 0)
 		return (NULL);
 	return ((*cur)->payload);
+}
+
+static void coalesce_next(t_chunk *chunk) {
+	if (chunk->next == NULL
+		|| chunk->next->is_used == true
+		|| (char *)chunk + chunk->chunk_size != (char *)chunk->next)
+		return ;
+	chunk->chunk_size += chunk->next->chunk_size;
+	chunk->next = chunk->next->next;
+	g_stats.chunk_count--;
 }
 
 void	ft_free(void *ptr) {
 	if (!ptr) return ;
 	t_chunk *chunk = (t_chunk *)((char *)ptr - HEADER_SIZE);
 	chunk->is_used = false;
+	coalesce_next(chunk);
 	return ;
 }
 

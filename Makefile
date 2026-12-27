@@ -4,7 +4,7 @@ endif
 
 NAME		:=	libft_malloc_$(HOSTTYPE).so
 CC			:=	clang
-CFLAGS		:=	-Wall -Wextra -Werror -fPIC -O2
+CFLAGS		:=	-Wall -Wextra -Werror -fPIC -O2 -g
 BENCHFLAGS	:=	-fno-lto -fno-builtin
 
 SRCDIR		:=	src
