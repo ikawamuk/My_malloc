@@ -9,19 +9,23 @@ static t_bin	bin = {0};
 static size_t	g_heap_size = 0;
 
 static void	adjust_size(size_t *size);
-static int	map_new_chunk(t_chunk **new_chunk, size_t size);
-static int	expand_heap(void **area, size_t size);
+static int	new_chunk(t_chunk **new_chunk, size_t size);
+static int	map_new_page(void **area, size_t size);
 static void	set_default_header(t_chunk *chunk, size_t size);
 
 void	*ft_malloc(size_t size) {
-	t_chunk	*cur = &bin.dummy_head;
-	while (cur->next) {
-		cur = cur->next;
-	}
+	t_chunk	**cur = &bin.head;
 	adjust_size(&size);
-	if (map_new_chunk(&cur->next, size) < 0)
+	while (*cur) {
+		if ((*cur)->is_used == false && (*cur)->chunk_size >= size) {
+			(*cur)->is_used = true;
+			return ((*cur)->payload);
+		}
+		cur = &(*cur)->next;
+	}
+	if (new_chunk(cur, size) < 0)
 		return (NULL);
-	return (cur->next->payload);
+	return ((*cur)->payload);
 }
 
 void	ft_free(void *ptr) {
@@ -31,17 +35,47 @@ void	ft_free(void *ptr) {
 	return ;
 }
 
+static void	set_default_header(t_chunk *chunk, size_t size) {
+	chunk->chunk_size = size;
+	chunk->is_used = true;
+	chunk->next = NULL;
+}
+
+static int	map_new_page(void **new_map, size_t size) {
+	size_t	page_aligned_size = (size + PAGE_SIZE - 1) / PAGE_SIZE * PAGE_SIZE;
+	void	*mapped = mmap(NULL, page_aligned_size, PROT_READ | PROT_WRITE,
+		MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	if (*new_map == MAP_FAILED) {
+		g_ft_errno = FT_ENOMEM;
+		return (-1);
+	}
+	*new_map = mapped;
+	g_heap_size += page_aligned_size;
+	return (0);
+}
+
+static int	new_chunk(t_chunk **new_chunk, size_t size) {
+	if (map_new_page((void **)new_chunk, size) < 0)
+		return (-1);
+	set_default_header(*new_chunk, size);
+	return (0);
+}
+
+static void	adjust_size(size_t *size) {
+	*size += HEADER_SIZE;
+	*size = ((*size + ALIGNMENT_SIZE - 1) / ALIGNMENT_SIZE) * ALIGNMENT_SIZE;
+}
 
 /*
 	debugging
 */
 
 void	show_malloc_bin(void) {
-	if (!bin.dummy_head.next) {
+	if (!bin.head) {
 		ft_printf("No node on bin\n");
 		return ;
 	}
-	for (t_chunk *cur = bin.dummy_head.next; cur; cur = cur->next) {
+	for (t_chunk *cur = bin.head; cur; cur = cur->next) {
 		ft_printf("[ADDRESS]%p : %u bytes : ", cur, cur->chunk_size);
 		if (cur->is_used)
 			ft_printf("allocated\n");
@@ -53,38 +87,4 @@ void	show_malloc_bin(void) {
 size_t get_ft_malloc_heap_size(void)
 {
 	return (g_heap_size);
-}
-
-/*
-	impl
-*/
-
-static void	set_default_header(t_chunk *chunk, size_t size) {
-	chunk->chunk_size = size;
-	chunk->is_used = true;
-	chunk->next = NULL;
-}
-
-static int	expand_heap(void **area, size_t size) {
-	size_t	page_aligned_size = (size + PAGE_SIZE - 1) / PAGE_SIZE * PAGE_SIZE;
-	*area = mmap(NULL, page_aligned_size, PROT_READ | PROT_WRITE,
-		MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-	if (*area == MAP_FAILED) {
-		g_ft_errno = FT_ENOMEM;
-		return (-1);
-	}
-	g_heap_size += page_aligned_size;
-	return (0);
-}
-
-static int	map_new_chunk(t_chunk **new_chunk, size_t size) {
-	if (expand_heap((void *)new_chunk, size) < 0)
-		return (-1);
-	set_default_header(*new_chunk, size);
-	return (0);
-}
-
-static void	adjust_size(size_t *size) {
-	*size += HEADER_SIZE;
-	*size = ((*size + ALIGNMENT_SIZE - 1) / ALIGNMENT_SIZE) * ALIGNMENT_SIZE;
 }

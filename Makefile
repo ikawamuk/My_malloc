@@ -29,6 +29,11 @@ TEST_LDFLAGS	:=	-L. -lft_malloc_$(HOSTTYPE) \
 				-Wl,-rpath,'$$ORIGIN/..' \
 				-L$(LIBFTDIR) -lft
 
+BENCH_LOGDIR	:= benchmarks
+BENCH_LOG		:= $(BENCH_LOGDIR)/$(shell date +%Y%m%d_%H%M%S)_$(shell git rev-parse --short HEAD).log
+
+SHELL := /bin/bash
+
 all: $(NAME)
 
 run: $(BINDIR)/main
@@ -42,7 +47,16 @@ utilization: $(BINDIR)/malloc_utilization
 	@echo "[utilization]"
 	@./$(BINDIR)/malloc_utilization
 
-bench: throughput utilization
+bench:
+	@mkdir -p $(BENCH_LOGDIR)
+	@set -o pipefail; { \
+		echo "Date: $$(date -Iseconds)"; \
+		echo "Commit: $$(git rev-parse HEAD)"; \
+		echo "Compiler: $(CC)"; \
+		echo "Flags: $(CFLAGS) $(BENCHFLAGS)"; \
+		echo ""; \
+		$(MAKE) --no-print-directory throughput utilization; \
+	} 2>&1 | tee $(BENCH_LOG)
 
 clean:
 	rm -rf $(OBJDIR)
@@ -73,5 +87,7 @@ $(BINDIR)/malloc_%: $(TESTDIR)/malloc_%.c $(NAME)
 	@mkdir -p $(BINDIR)
 	@$(CC) $(CPPFLAGS) $(CFLAGS) $(BENCHFLAGS) \
 		$< $(TEST_LDFLAGS) -o $@
+
+
 
 .PHONY: all run throughput utilization bench clean fclean re
