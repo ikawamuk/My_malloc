@@ -41,23 +41,40 @@ static void	set_default_header(t_chunk *chunk, size_t size) {
 	chunk->next = NULL;
 }
 
-static int	map_new_page(void **new_map, size_t size) {
-	size_t	page_aligned_size = (size + PAGE_SIZE - 1) / PAGE_SIZE * PAGE_SIZE;
+static int	map_new_page(void **new_page_area, size_t page_aligned_size) {
+	assert(page_aligned_size % PAGE_SIZE == 0);
 	void	*mapped = mmap(NULL, page_aligned_size, PROT_READ | PROT_WRITE,
 		MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-	if (*new_map == MAP_FAILED) {
+	if (mapped == MAP_FAILED) {
 		g_ft_errno = FT_ENOMEM;
 		return (-1);
 	}
-	*new_map = mapped;
+	*new_page_area = mapped;
 	g_heap_size += page_aligned_size;
+	assert(g_heap_size % PAGE_SIZE == 0);
 	return (0);
 }
 
 static int	new_chunk(t_chunk **new_chunk, size_t size) {
-	if (map_new_page((void **)new_chunk, size) < 0)
+	void	*mapped_area;
+	size_t	page_aligned_size = (size + PAGE_SIZE - 1) / PAGE_SIZE * PAGE_SIZE;
+	if (map_new_page(&mapped_area, page_aligned_size) < 0)
 		return (-1);
-	set_default_header(*new_chunk, size);
+	*new_chunk = mapped_area;
+	set_default_header(*new_chunk, page_aligned_size);
+
+	if (page_aligned_size - size < HEADER_SIZE + ALIGNMENT_SIZE)
+		return (0);
+	
+	t_chunk *chunk = *new_chunk;
+	t_chunk *remainder = (t_chunk *)((char *)chunk + size);
+
+	remainder->chunk_size = page_aligned_size - size;
+	remainder->is_used = false;
+	remainder->next = NULL;
+
+	chunk->chunk_size = size;
+	chunk->next = remainder;
 	return (0);
 }
 
