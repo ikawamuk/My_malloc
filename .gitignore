@@ -4,5 +4,6 @@
 !.gitignore
 !Makefile
 !src/*.c
+!main.c
 !include/*.h
 !test/*.c
