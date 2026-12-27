@@ -5,6 +5,7 @@
 # include <stdalign.h>
 
 # define HEADER_SIZE offsetof(t_chunk, payload)
+# define FOOTER_SIZE sizeof(size_t)
 # define ALIGNMENT_SIZE alignof(max_align_t)
 # define PAGE_SIZE (size_t)sysconf(_SC_PAGESIZE)
 

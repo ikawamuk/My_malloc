@@ -103,8 +103,17 @@ static int	new_chunk(t_chunk **new_chunk, size_t size) {
 }
 
 static void	adjust_size(size_t *size) {
-	*size += HEADER_SIZE;
+	*size += HEADER_SIZE + FOOTER_SIZE;
 	*size = ((*size + ALIGNMENT_SIZE - 1) / ALIGNMENT_SIZE) * ALIGNMENT_SIZE;
+}
+
+static size_t *get_footer(t_chunk *chunk) {
+	return ((size_t *)((char *)chunk
+		+ chunk->chunk_size - FOOTER_SIZE));
+}
+
+static void set_footer(t_chunk *chunk) {
+	*get_footer(chunk) = chunk->chunk_size;
 }
 
 /*
