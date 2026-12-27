@@ -2,12 +2,10 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include "ft_malloc.h"
 
 #define DURATION_NS 10000000000ULL
 #define MALLOC_SIZE 64
-
-void	*ft_malloc(size_t size);
-void	ft_free(void *ptr);
 
 uint64_t	now_ns(void) {
 	struct timespec	ts;
@@ -28,7 +26,7 @@ int	test_fixed_size_throughput10(void *(*ml)(size_t), void (*fr)(void *)) {
 		count += 1000;
 	}
 	uint64_t elapsed = now_ns() - start;
-	printf("fixed size throughput");
+	printf("fixed size throughput\n");
 	printf("Throughput:\t\t%.2f ops/sec\n", (double)count * 2 * 1e9 / elapsed);
 	return (0);
 }
@@ -54,7 +52,7 @@ int	test_random_size_throughput10(void *(*ml)(size_t), void (*fr)(void *)) {
 		count += BATCH_SIZE;
 	}
 	uint64_t elapsed = now_ns() - start;
-	printf("random size throughput");
+	printf("random size throughput\n");
 	printf("Throughput:\t\t%.2f ops/sec\n", (double)count * 2 * 1e9 / elapsed);
 	return (0);
 }
@@ -91,19 +89,30 @@ int test_random_lifetime_throughput10(void *(*ml)(size_t), void (*fr)(void *))
 		if (ptrs[i])
 			fr(ptrs[i]);
 	}
-	printf("random lifetime throughput");
+	printf("random lifetime throughput\n");
 	printf("Throughput:\t\t%.2f ops/sec\n", (double)count * 1e9 / elapsed);
 	return (0);
 }
 
 int	main(void) {
 	printf("malloc and free\n");
+	reset_malloc_stats();
 	test_fixed_size_throughput10(malloc, free);
 	test_random_size_throughput10(malloc, free);
 	test_random_lifetime_throughput10(malloc, free);
+
 	printf("ft_malloc and ft_free\n");
+
+	reset_malloc_stats();
 	test_fixed_size_throughput10(ft_malloc, ft_free);
+	show_malloc_stats();
+
+	reset_malloc_stats();
 	test_random_size_throughput10(ft_malloc, ft_free);
+	show_malloc_stats();
+
+	reset_malloc_stats();
 	test_random_lifetime_throughput10(ft_malloc, ft_free);
+	show_malloc_stats();
 	return (0);
 }

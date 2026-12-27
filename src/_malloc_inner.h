@@ -19,4 +19,14 @@ typedef struct s_bin {
 	t_chunk	*head;
 }	t_bin;
 
+typedef struct s_malloc_stats {
+	size_t	heap_size;
+	size_t	malloc_calls;
+	size_t	mmap_calls;
+	size_t	chunk_count;
+	size_t	split_count;
+	size_t	search_steps;
+	size_t	max_search_steps;
+} t_malloc_stats;
+
 #endif

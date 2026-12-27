@@ -47,7 +47,7 @@ utilization: $(BINDIR)/malloc_utilization
 	@echo "[utilization]"
 	@./$(BINDIR)/malloc_utilization
 
-bench:
+bench: re
 	@mkdir -p $(BENCH_LOGDIR)
 	@set -o pipefail; { \
 		echo "Date: $$(date -Iseconds)"; \

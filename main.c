@@ -41,8 +41,8 @@ static char	*_strdup(const char *s)
 	return (ft_strcpy(dest, s));
 }
 
-int	main(void) {
-	ft_printf("L0:\n");
+void	run1() {
+		ft_printf("L0:\n");
 	show_malloc_bin();
 
 	ft_printf("L1:\n");
@@ -73,6 +73,21 @@ int	main(void) {
 
 	ft_printf("L6:\n");
 	ft_free(bye);
+	show_malloc_bin();
+}
+
+int	main(void) {
+	void *p = ft_malloc(1024);
+	ft_free(p);
+
+	void *a = ft_malloc(128);
+	void *b = ft_malloc(128);
+	void *c = ft_malloc(128);
+
+	ft_printf("a: %p\n", a);
+	ft_printf("b: %p\n", b);
+	ft_printf("c: %p\n", c);
+
 	show_malloc_bin();
 	return (0);
 }
